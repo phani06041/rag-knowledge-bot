@@ -1,0 +1,31 @@
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+  rag-api:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./knowledge_base:/app/knowledge_base   # ← Connect your folder here
+      - ./chroma_db:/app/chroma_db
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - REDIS_URL=redis://redis:6379
+      - KNOWLEDGE_FOLDER=/app/knowledge_base
+      - CHROMA_DB_PATH=/app/chroma_db
+      - ADMIN_TOKEN=${ADMIN_TOKEN}
+      - LLM_MODEL=${LLM_MODEL:-gpt-4o}
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+volumes:
+  redis_data:

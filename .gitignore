@@ -1,0 +1,57 @@
+# ── Environment & Secrets ──────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Python ─────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ── Virtual Environments ────────────────────────
+venv/
+env/
+.venv/
+.env/
+ENV/
+
+# ── RAG Data (local only, can be large) ────────
+chroma_db/
+knowledge_base/
+
+# ── Docker ─────────────────────────────────────
+*.log
+
+# ── Redis ──────────────────────────────────────
+dump.rdb
+redis_data/
+
+# ── macOS ───────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# ── IDEs ───────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Jupyter ────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Uploads / temp ─────────────────────────────
+uploads/
+tmp/
+temp/

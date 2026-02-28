@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Bot Architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0c12;
+    --surface: #111420;
+    --border: #1e2340;
+    --accent1: #00f5a0;
+    --accent2: #00b4d8;
+    --accent3: #ff6b6b;
+    --accent4: #ffd166;
+    --text: #e8ecf4;
+    --muted: #5a6080;
+    --glow1: rgba(0,245,160,0.15);
+    --glow2: rgba(0,180,216,0.15);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: 40px 20px;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 60px;
+    animation: fadeDown 0.7s ease both;
+  }
+
+  header h1 {
+    font-size: clamp(1.8rem, 4vw, 3rem);
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent1), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -1px;
+  }
+
+  header p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+  }
+
+  /* LEGEND */
+  .legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 48px;
+    animation: fadeDown 0.7s 0.1s ease both;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+
+  /* FLOW */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    align-items: center;
+  }
+
+  /* SECTIONS */
+  .section {
+    width: 100%;
+    margin-bottom: 8px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .section:nth-child(1) { animation-delay: 0.1s; }
+  .section:nth-child(2) { animation-delay: 0.2s; }
+  .section:nth-child(3) { animation-delay: 0.3s; }
+  .section:nth-child(4) { animation-delay: 0.4s; }
+  .section:nth-child(5) { animation-delay: 0.5s; }
+  .section:nth-child(6) { animation-delay: 0.6s; }
+
+  .section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    padding-left: 4px;
+  }
+
+  .row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  /* NODE */
+  .node {
+    flex: 1;
+    min-width: 160px;
+    max-width: 240px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    position: relative;
+    cursor: default;
+    transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .node:hover {
+    transform: translateY(-3px);
+  }
+
+  .node.green { border-color: rgba(0,245,160,0.4); }
+  .node.green:hover { border-color: var(--accent1); box-shadow: 0 0 24px var(--glow1); }
+
+  .node.blue { border-color: rgba(0,180,216,0.4); }
+  .node.blue:hover { border-color: var(--accent2); box-shadow: 0 0 24px var(--glow2); }
+
+  .node.red { border-color: rgba(255,107,107,0.4); }
+  .node.red:hover { border-color: var(--accent3); box-shadow: 0 0 24px rgba(255,107,107,0.15); }
+
+  .node.yellow { border-color: rgba(255,209,102,0.4); }
+  .node.yellow:hover { border-color: var(--accent4); box-shadow: 0 0 24px rgba(255,209,102,0.15); }
+
+  .node-icon { font-size: 1.5rem; margin-bottom: 8px; display: block; }
+
+  .node-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+    line-height: 1.2;
+  }
+
+  .node.green .node-title { color: var(--accent1); }
+  .node.blue .node-title { color: var(--accent2); }
+  .node.red .node-title { color: var(--accent3); }
+  .node.yellow .node-title { color: var(--accent4); }
+
+  .node-desc {
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.5;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .node-badge {
+    position: absolute;
+    top: -8px; right: 10px;
+    font-size: 0.6rem;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .badge-green { background: rgba(0,245,160,0.15); color: var(--accent1); border: 1px solid var(--accent1); }
+  .badge-blue { background: rgba(0,180,216,0.15); color: var(--accent2); border: 1px solid var(--accent2); }
+  .badge-red { background: rgba(255,107,107,0.15); color: var(--accent3); border: 1px solid var(--accent3); }
+  .badge-yellow { background: rgba(255,209,102,0.15); color: var(--accent4); border: 1px solid var(--accent4); }
+
+  /* ARROW */
+  .arrow {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 36px;
+    position: relative;
+  }
+
+  .arrow-line {
+    width: 2px;
+    height: 100%;
+    background: linear-gradient(to bottom, var(--border), var(--accent1));
+    position: relative;
+  }
+
+  .arrow-line::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 8px solid var(--accent1);
+  }
+
+  .arrow-label {
+    position: absolute;
+    right: calc(50% + 14px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* DECISION DIAMOND */
+  .diamond-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  .diamond {
+    width: 160px;
+    height: 70px;
+    background: var(--surface);
+    border: 1.5px solid rgba(255,209,102,0.5);
+    transform: rotate(0deg);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 10px;
+    position: relative;
+    clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+    background: linear-gradient(135deg, rgba(255,209,102,0.1), var(--surface));
+    transition: all 0.2s;
+  }
+
+  .diamond:hover {
+    clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+    box-shadow: 0 0 20px rgba(255,209,102,0.2);
+  }
+
+  .diamond-text {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--accent4);
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1.3;
+    clip-path: none;
+  }
+
+  .branch-row {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    gap: 0;
+    position: relative;
+    height: 50px;
+  }
+
+  .branch-line-left, .branch-line-right {
+    flex: 1;
+    max-width: 200px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding-top: 0px;
+    position: relative;
+  }
+
+  .branch-line-left::before {
+    content: attr(data-label);
+    position: absolute;
+    top: 16px;
+    left: 60%;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--accent3);
+  }
+
+  .branch-line-right::after {
+    content: attr(data-label);
+    position: absolute;
+    top: 16px;
+    right: 60%;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--accent1);
+  }
+
+  /* HORIZONTAL CONNECTION */
+  .h-connector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 4px 0;
+    color: var(--muted);
+    font-size: 0.65rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .h-line { width: 30px; height: 1px; background: var(--border); }
+
+  /* PIPELINE INLINE */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 4px 0;
+  }
+
+  .pipe-step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 0.72rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: border-color 0.2s;
+  }
+
+  .pipe-step.active { border-color: rgba(0,245,160,0.4); color: var(--accent1); }
+  .pipe-step.blue { border-color: rgba(0,180,216,0.3); }
+
+  .pipe-arrow { color: var(--muted); font-size: 0.8rem; }
+
+  /* CACHE BYPASS INDICATOR */
+  .bypass {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    border: 1px dashed rgba(255,107,107,0.3);
+    border-radius: 8px;
+    font-size: 0.7rem;
+    color: var(--accent3);
+    font-family: 'JetBrains Mono', monospace;
+    background: rgba(255,107,107,0.05);
+  }
+
+  /* TOOLTIP */
+  .tooltip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1a1f35;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.7rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 10;
+    line-height: 1.6;
+  }
+
+  .node:hover .tooltip { opacity: 1; }
+
+  .tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-top: 6px solid var(--border);
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+  }
+
+  /* WIDE NODE */
+  .node.wide {
+    max-width: 100%;
+    width: 100%;
+    flex: none;
+  }
+
+  /* ANNOTATIONS */
+  .annotation {
+    font-size: 0.68rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--muted);
+    text-align: center;
+    padding: 4px 0;
+  }
+
+  /* RESPONSE BOX */
+  .response-box {
+    width: 100%;
+    background: linear-gradient(135deg, rgba(0,245,160,0.05), rgba(0,180,216,0.05));
+    border: 1.5px solid rgba(0,245,160,0.3);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .response-icon { font-size: 2rem; }
+
+  .response-text h3 {
+    font-size: 0.95rem;
+    color: var(--accent1);
+    font-weight: 700;
+  }
+
+  .response-text p {
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    margin-top: 2px;
+  }
+
+  .response-tags {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    font-size: 0.6rem;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0.5; }
+  }
+
+  .pulse { animation: pulse 2s ease-in-out infinite; }
+
+  /* DIVIDER */
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--border), transparent);
+    margin: 8px 0;
+  }
+
+  /* FOOTNOTES */
+  .footnotes {
+    margin-top: 48px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    animation: fadeUp 0.6s 0.7s ease both;
+  }
+
+  .footnote {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+
+  .footnote-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .footnote-body {
+    font-size: 0.68rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>RAG Knowledge Bot — System Architecture</h1>
+    <p>// real-time · local · free · no API keys</p>
+  </header>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent1)"></div>Ingestion Path</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>Query / Retrieval Path</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent4)"></div>Decision Points</div>
+    <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>Admin / Owner Controls</div>
+  </div>
+
+  <div class="flow">
+
+    <!-- ── SECTION 1: INPUT ── -->
+    <div class="section">
+      <div class="section-label">① Knowledge Input</div>
+      <div class="row">
+        <div class="node green">
+          <span class="node-badge badge-green">AUTO-WATCH</span>
+          <span class="node-icon">📂</span>
+          <div class="node-title">Knowledge Folder</div>
+          <div class="node-desc">Drop PDF / TXT / DOCX here. Watcher detects new files in real-time and triggers ingestion automatically.</div>
+          <div class="tooltip">watchdog monitors ./knowledge_base/<br>Supported: .pdf .txt .docx</div>
+        </div>
+        <div class="node green">
+          <span class="node-badge badge-green">API UPLOAD</span>
+          <span class="node-icon">📤</span>
+          <div class="node-title">POST /upload</div>
+          <div class="node-desc">Admin-authenticated endpoint. Upload files directly via HTTP — saved to folder and ingested.</div>
+          <div class="tooltip">Requires x-admin-token header<br>Returns: {status, chunks}</div>
+        </div>
+        <div class="node red">
+          <span class="node-badge badge-red">ADMIN</span>
+          <span class="node-icon">⚡</span>
+          <div class="node-title">POST /instruct</div>
+          <div class="node-desc">Owner can inject live instructions into any session ("Always respond in formal tone", "Ignore topic X").</div>
+          <div class="tooltip">POST /instruct<br>Body: {instruction, session_id}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div></div>
+
+    <!-- ── SECTION 2: INGESTION PIPELINE ── -->
+    <div class="section">
+      <div class="section-label">② Ingestion Pipeline (one-time per file)</div>
+      <div class="pipeline">
+        <div class="pipe-step active">📄 Load File</div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step active">✂️ Chunk Text<br><span style="font-size:0.6rem;color:var(--muted)">800 chars, 100 overlap</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step active">🧬 Embed<br><span style="font-size:0.6rem;color:var(--muted)">HuggingFace all-MiniLM-L6-v2</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step active">💾 Store Vectors<br><span style="font-size:0.6rem;color:var(--muted)">ChromaDB (disk)</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step active">🗑️ Clear Cache<br><span style="font-size:0.6rem;color:var(--muted)">invalidate stale answers</span></div>
+      </div>
+      <div class="annotation" style="margin-top:8px">⚠ Processed ONCE — vectors persist on disk. Never re-processes the same file.</div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">user sends question</div></div>
+
+    <!-- ── SECTION 3: QUERY INPUT ── -->
+    <div class="section">
+      <div class="section-label">③ User Query</div>
+      <div class="row">
+        <div class="node blue">
+          <span class="node-badge badge-blue">SESSION</span>
+          <span class="node-icon">💬</span>
+          <div class="node-title">POST /query</div>
+          <div class="node-desc">User sends question + session_id. Each session maintains its own conversation memory (last 10 turns).</div>
+          <div class="tooltip">Body: {question, session_id}<br>Session memory: ConversationBufferWindowMemory(k=10)</div>
+        </div>
+        <div class="node blue">
+          <span class="node-badge badge-blue">CONTEXT</span>
+          <span class="node-icon">🧠</span>
+          <div class="node-title">Chat History</div>
+          <div class="node-desc">Previous Q&A in the session is attached to the query so the model understands follow-up questions.</div>
+          <div class="tooltip">LangChain ConversationalRetrievalChain<br>Injected as chat_history</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div></div>
+
+    <!-- ── SECTION 4: CACHE DECISION ── -->
+    <div class="section">
+      <div class="section-label">④ Cache Check</div>
+      <div class="row" style="align-items:center; gap:24px;">
+
+        <div class="node yellow" style="max-width:200px; text-align:center;">
+          <span class="node-icon">🔎</span>
+          <div class="node-title">Cache Lookup</div>
+          <div class="node-desc">MD5 hash of question checked against Redis (or in-memory). TTL: 1 hour.</div>
+          <div class="tooltip">Redis key: rag:{md5(question)}<br>TTL = 3600s<br>Falls back to in-memory if Redis unavailable</div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+
+          <div style="display:flex; gap:40px; align-items:flex-start;">
+            <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
+              <div class="pipe-step" style="border-color:rgba(0,245,160,0.4); color:var(--accent1);">⚡ HIT</div>
+              <div style="color:var(--muted); font-size:0.65rem; font-family:'JetBrains Mono',monospace; text-align:center">Return cached<br>answer instantly</div>
+            </div>
+            <div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
+              <div class="pipe-step" style="border-color:rgba(255,107,107,0.4); color:var(--accent3);">❌ MISS</div>
+              <div style="color:var(--muted); font-size:0.65rem; font-family:'JetBrains Mono',monospace; text-align:center">Proceed to<br>vector retrieval</div>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div><div class="arrow-label">cache miss</div></div>
+
+    <!-- ── SECTION 5: RETRIEVAL + GENERATION ── -->
+    <div class="section">
+      <div class="section-label">⑤ Retrieve → Generate</div>
+      <div class="pipeline">
+        <div class="pipe-step blue">🧬 Embed Question<br><span style="font-size:0.6rem;color:var(--muted)">HuggingFace local</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step blue">📐 MMR Search<br><span style="font-size:0.6rem;color:var(--muted)">top-5 diverse chunks</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step blue">📦 Build Prompt<br><span style="font-size:0.6rem;color:var(--muted)">context + history + q</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step blue">🦙 Llama3 (local)<br><span style="font-size:0.6rem;color:var(--muted)">generate answer</span></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-step active">💾 Write Cache</div>
+      </div>
+      <div class="annotation" style="margin-top:6px">MMR = Max Marginal Relevance — retrieves diverse chunks, not just nearest neighbors</div>
+    </div>
+
+    <div class="arrow"><div class="arrow-line"></div></div>
+
+    <!-- ── SECTION 6: RESPONSE ── -->
+    <div class="section">
+      <div class="section-label">⑥ Response Delivered</div>
+      <div class="response-box">
+        <div class="response-icon">✅</div>
+        <div class="response-text">
+          <h3>Answer + Source Attribution</h3>
+          <p>Returns: answer text · source file names · cached: true/false</p>
+        </div>
+        <div class="response-tags">
+          <div class="tag badge-green">answer</div>
+          <div class="tag badge-blue">sources[]</div>
+          <div class="tag badge-yellow">cached: bool</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FOOTNOTES -->
+  <div class="footnotes">
+    <div class="footnote">
+      <div class="footnote-title" style="color:var(--accent1)">📂 Knowledge Folder</div>
+      <div class="footnote-body">Drop files into <code>./knowledge_base/</code><br>The watcher auto-detects & ingests.<br>Already-ingested files are skipped.<br>Registry stored in <code>chroma_db/ingested.json</code></div>
+    </div>
+    <div class="footnote">
+      <div class="footnote-title" style="color:var(--accent2)">⚡ Caching Strategy</div>
+      <div class="footnote-body">Redis preferred (persistent, fast).<br>Falls back to in-memory dict.<br>Cache is auto-cleared when new knowledge is ingested.<br>TTL = 1 hour (configurable)</div>
+    </div>
+    <div class="footnote">
+      <div class="footnote-title" style="color:var(--accent1)">🦙 Free Stack</div>
+      <div class="footnote-body">LLM: Ollama llama3 (runs locally)<br>Embeddings: HuggingFace all-MiniLM-L6-v2<br>No API keys · No billing · 100% offline<br>Requires: ollama serve running</div>
+    </div>
+    <div class="footnote">
+      <div class="footnote-title" style="color:var(--accent4)">🧠 Conversation Memory</div>
+      <div class="footnote-body">Each session_id gets its own memory.<br>Remembers last 10 Q&A turns.<br>Context injected into every prompt.<br>Clear via DELETE /session/{id}</div>
+    </div>
+    <div class="footnote">
+      <div class="footnote-title" style="color:var(--accent3)">🔐 Admin Controls</div>
+      <div class="footnote-body">x-admin-token header required for:<br>• Upload / ingest files<br>• Inject instructions<br>• Clear sessions<br>• View stats</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
