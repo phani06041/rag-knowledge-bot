@@ -135,4 +135,4 @@ curl -X POST http://localhost:8000/upload \
 
 ## 👤 Author
 
-**Maxx** — Built with ❤️ · Local & Free
+**Phanindra AKA Maxx** — Built with ❤️ · Local & Free
